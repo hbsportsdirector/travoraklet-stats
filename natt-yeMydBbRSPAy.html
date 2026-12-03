@@ -7,15 +7,15 @@ body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--
 .bar div{height:100%;background:var(--o)}.mut{color:#5c6a65;font-size:.92rem}.warn{color:#a3271b;font-weight:600}
 table{border-collapse:collapse;width:100%}td{padding:5px 8px 5px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td.r{text-align:right;white-space:nowrap}code{overflow-wrap:anywhere}
-pre{background:#1f2a27;color:#d8e4df;padding:10px;border-radius:8px;overflow:auto;font-size:.8rem;white-space:pre-wrap}</style></head><body><div class='wrap'><h1>Nattkön</h1><p class='mut'>Läget 2026-12-03 16:15. Sidan läggs ut på nytt var 15:e minut medan kön går, och laddar om sig själv.</p><div class='card'><div class='mut'>Kör nu</div><div class='big'>model --modellmapp data/models_spets --med p_lead,rank_lead,lead_value … --out docs/FAS3_model_spets.md</div><div class='bar'><div style='width:100.0%'></div></div><p>Startade 14:49, har gått <b>86 min</b>. Steget tar <b>längre tid än vanligt</b>, så tiden kvar går inte att räkna ut.</p><pre>  won 3/5: [####################] 2150 träd, 6.3 milj. rader/s, ca 0 s kvar
-  won 3/5: [####################] 4650 träd, 5.2 milj. rader/s, ca 0 s kvar
-  won 4/5: [####################] 2100 träd, 6.6 milj. rader/s, ca 0 s kvar
-  won 4/5: [####################] 4600 träd, 6.8 milj. rader/s, ca 0 s kvar
-  won 5/5: [####################] 2050 träd, 5.6 milj. rader/s, ca 0 s kvar
-  won 5/5: [####################] 4550 träd, 5.6 milj. rader/s, ca 0 s kvar
-  målgång won 1/5: [####################] 2000 träd, 3.1 milj. rader/s, ca 0 s kvar
-  målgång won 2/5: [####################] 1250 träd, 6.4 milj. rader/s, ca 0 s kvar
-  målgång won 3/5: [####################] 550 träd, 7.0 milj. rader/s, ca 0 s kvar
-  målgång won 4/5: [##                  ] 50 träd, 6.7 milj. rader/s, ca 48 s kvar
-  målgång won 4/5: [####################] 2550 träd, 6.9 milj. rader/s, ca 0 s kvar
-  målgång won 5/5: [####################] 1450 träd, 7.2 milj. rader/s, ca 0 s kvar</pre></div><div class='card'><b>Väntar</b><p class='mut'>Inget väntar.</p></div><div class='card'><b>Senast klart</b><table><tr><td><code>ablation --fran-borjan</code></td><td class='r'>12 h 04 min</td><td class='r'>OK</td></tr><tr><td><code>ablation --fron 4 --fran-borjan --grupp 27/11 --out docs/FALTPROVNING_nya.md</code></td><td class='r'>3 h 03 min</td><td class='r'>OK</td></tr><tr><td><code>model --modellmapp data/models_tak --tradtak 10000 --utan-slutträning --out docs/FAS3_model_tak.md</code></td><td class='r'>74 min</td><td class='r'>OK</td></tr><tr><td><code>TRAVORAKLET_TEST_FROM=2026-06-01 TRAVORAKLET_BLEND_FROM=2025-06-01 TRA … u2 --out docs/FAS3_model_u2.md</code></td><td class='r'>2 h 46 min</td><td class='r'>OK</td></tr><tr><td><code>resevarde</code></td><td class='r'>0 min</td><td class='r'>OK</td></tr><tr><td><code>resevarde --trana</code></td><td class='r'>9 min</td><td class='r'>OK</td></tr></table></div></div></body></html>
+pre{background:#1f2a27;color:#d8e4df;padding:10px;border-radius:8px;overflow:auto;font-size:.8rem;white-space:pre-wrap}</style></head><body><div class='wrap'><h1>Nattkön</h1><p class='mut'>Läget 2026-12-03 16:30. Sidan läggs ut på nytt var 15:e minut medan kön går, och laddar om sig själv.</p><div class='card'><div class='mut'>Kör nu</div><div class='big'>model --modellmapp data/models_spets --med p_lead,rank_lead,lead_value … --out docs/FAS3_model_spets.md</div><div class='bar'><div style='width:100.0%'></div></div><p>Startade 14:49, har gått <b>1 h 41 min</b>. Steget tar <b>längre tid än vanligt</b>, så tiden kvar går inte att räkna ut.</p><pre>  Modell utan marknad, skärpt (a = 1.15, anpassat 1.42) log-loss 1.698
+  Kombination                  log-loss 1.626
+  Streck (bara V-lopp)         log-loss 1.670
+  Kombination (samma V-lopp)   log-loss 1.627
+  Kombination med rättade streck (samma V-lopp) log-loss 1.626
+  Bara data, skärpt (samma V-lopp) log-loss 1.698
+  Bara data, skärpt + skrällmodell (samma V-lopp) log-loss 1.698
+rapport: docs/FAS3_model_spets.md
+  partner won 1/5: [##########          ] 250 träd, 11.1 milj. rader/s, ca 16 s kvar
+  partner won 2/5: [################    ] 400 träd, 12.6 milj. rader/s, ca 6 s kvar
+  partner won 3/5: [####################] 850 träd, 11.1 milj. rader/s, ca 0 s kvar
+  partner won 4/5: [####################] 1150 träd, 11.4 milj. rader/s, ca 0 s kvar</pre></div><div class='card'><b>Väntar</b><p class='mut'>Inget väntar.</p></div><div class='card'><b>Senast klart</b><table><tr><td><code>ablation --fran-borjan</code></td><td class='r'>12 h 04 min</td><td class='r'>OK</td></tr><tr><td><code>ablation --fron 4 --fran-borjan --grupp 27/11 --out docs/FALTPROVNING_nya.md</code></td><td class='r'>3 h 03 min</td><td class='r'>OK</td></tr><tr><td><code>model --modellmapp data/models_tak --tradtak 10000 --utan-slutträning --out docs/FAS3_model_tak.md</code></td><td class='r'>74 min</td><td class='r'>OK</td></tr><tr><td><code>TRAVORAKLET_TEST_FROM=2026-06-01 TRAVORAKLET_BLEND_FROM=2025-06-01 TRA … u2 --out docs/FAS3_model_u2.md</code></td><td class='r'>2 h 46 min</td><td class='r'>OK</td></tr><tr><td><code>resevarde</code></td><td class='r'>0 min</td><td class='r'>OK</td></tr><tr><td><code>resevarde --trana</code></td><td class='r'>9 min</td><td class='r'>OK</td></tr></table></div></div></body></html>
