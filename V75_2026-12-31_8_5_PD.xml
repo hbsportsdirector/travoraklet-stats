@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<issuer company="Travoraklet" product="Travoraklet" version="1" createddate="2026-12-31" createdtime="14:57:02" schemaversion="ATG File Betting XSD ver 1.8">
+<issuer company="Travoraklet" product="Travoraklet" version="1" createddate="2026-12-31" createdtime="15:11:26" schemaversion="ATG File Betting XSD ver 1.8">
   <betcoupons>
     <v75Coupon couponid="1" date="2026-12-31" betmultiplier="1">
       <leg legno="1" marks="000001000000000"/>
