@@ -6908,6 +6908,168 @@ function klaHast(e) {
   for (const b of e.brickor) { b.scale.setScalar(0.72); b.position.set(0.02, 1.3, Math.sign(b.position.z) * 0.345); }   // modellen är bredare över revbenen än klosshästen
   e.ljus.push({ m: mat, bas: new T.Color(1, 1, 1) }); e.lj = undefined;
   e.modell = modell;
+  try { byggSulky(e); } catch (fel) { console.warn('sulkyn och kusken gick inte att bygga, klossarna står kvar', fel); }
+}
+// ---- sele, sulky och kusk ur Travmanager (31/12, render/race3d.js byggEkipage och animeraEkipage, den vanliga sulkyn).
+// Måtten är Travmanagers: lokalt +z är framåt, därför ligger allt i grupper vridna ett kvarts varv. Kusken kör i
+// startnumrets färg med vitt ok och vita byxor (ritat, inte kuskens verkliga dress). Bara teckning.
+const TM = { DRAG: 0.3, AXEL: -1.5, RADIE: 0.34, SITS: 0.9, DRAGY: 1.22, ARM_O: 0.31, ARM_U: 0.33 };
+function tmMatris(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { return new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz)); }
+const tmRor = (smal = 1, sidor = 8) => new T.CylinderGeometry(0.5 * smal, 0.5, 1, sidor).rotateX(Math.PI / 2);
+const tmLada = (b, h, d) => new T.BoxGeometry(b, h, d);
+function tmStang(a, b, bredd, hojd = bredd) {
+  const fran = new T.Vector3(...a), till = new T.Vector3(...b), rikt = till.clone().sub(fran), langd = rikt.length();
+  return new T.Matrix4().compose(fran.add(till).multiplyScalar(0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), rikt.normalize()), new T.Vector3(bredd, hojd, langd));
+}
+function tmHop(delar) {                                    // flera delar till en yta med färg per hörn: en ritomgång
+  const lagen = [], normaler = [], farger = [], farg = new T.Color(), q = new T.Vector3(), nm = new T.Matrix3();
+  for (const [kalla, hex, m] of delar) {
+    const g = kalla.index ? kalla.toNonIndexed() : kalla, P = g.attributes.position, N = g.attributes.normal;
+    farg.set(hex); if (m) nm.getNormalMatrix(m);
+    for (let i = 0; i < P.count; i++) {
+      q.fromBufferAttribute(P, i); if (m) q.applyMatrix4(m); lagen.push(q.x, q.y, q.z);
+      q.fromBufferAttribute(N, i); if (m) q.applyMatrix3(nm).normalize(); normaler.push(q.x, q.y, q.z);
+      farger.push(farg.r, farg.g, farg.b);
+    }
+    if (g !== kalla) g.dispose(); kalla.dispose();
+  }
+  const ut = new T.BufferGeometry();
+  ut.setAttribute('position', new T.Float32BufferAttribute(lagen, 3)); ut.setAttribute('normal', new T.Float32BufferAttribute(normaler, 3)); ut.setAttribute('color', new T.Float32BufferAttribute(farger, 3));
+  return ut;
+}
+function tmHjultextur() {                                  // täckt hjul med två märken, så att det syns att det snurrar
+  const duk = document.createElement('canvas'); duk.width = duk.height = 128; const c = duk.getContext('2d');
+  c.fillStyle = '#14110f'; c.fillRect(0, 0, 128, 128); c.translate(64, 64);
+  c.fillStyle = '#3b4048'; c.beginPath(); c.arc(0, 0, 60, 0, Math.PI * 2); c.fill();
+  c.strokeStyle = '#59606a'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 36, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = '#9aa2ad'; for (let i = 0; i < 2; i++) { c.rotate(Math.PI); c.fillRect(-4, 20, 8, 26); }
+  c.fillStyle = '#22262c'; c.beginPath(); c.arc(0, 0, 11, 0, Math.PI * 2); c.fill();
+  const tx = new T.CanvasTexture(duk); tx.colorSpace = T.SRGBColorSpace; return tx;
+}
+let tmDelat = null;
+function byggSulky(e) {
+  const nr = e.h.nr, fc = FARG[(nr - 1) % FARG.length], kt = n => hsh(nr, 40 + n);
+  const D = tmDelat || (tmDelat = { arm: new T.CylinderGeometry(0.5, 0.43, 1, 8).translate(0, -0.5, 0), hand: new T.SphereGeometry(0.047, 7, 5),
+    hjul: new T.CylinderGeometry(1, 1, 0.03, 18).rotateZ(Math.PI / 2), spo: new T.CylinderGeometry(0.005, 0.012, 1.2, 5).rotateX(Math.PI / 2).translate(0, 0, 0.48),
+    hjulTex: tmHjultextur(), linje: new T.LineBasicMaterial({ color: 0x120e0c }) });
+  const mat = (c, extra) => { const m = new T.MeshLambertMaterial(Object.assign(c === null ? { vertexColors: true } : { color: c }, extra)); e.ljus.push({ m, bas: new T.Color(c === null ? 0xffffff : c) }); return m; };
+  const blandat = mat(null), LADER = 0x16120f, VIT = 0xf1ede4, BYXA = 0xf4f4f0, VAGN = 0xdadfe6;
+  const axelZ = TM.AXEL, radie = TM.RADIE, sitsY = TM.SITS, dragY = TM.DRAGY;
+  // selen följer hästens kropp: bukgjord, selbrygga, bringa och sidoremmar
+  const sele = new T.Group(); sele.rotation.y = Math.PI / 2; e.kropp.add(sele);
+  sele.add(new T.Mesh(tmHop([
+    [new T.CylinderGeometry(1, 1, 0.075, 12), LADER, tmMatris(0, 1.2, 0.25, Math.PI / 2, 0, 0, 0.3, 1, 0.41)],
+    [tmLada(0.3, 0.05, 0.2), VIT, tmMatris(0, 1.555, 0.27)],
+    [tmLada(0.36, 0.07, 0.05), LADER, tmMatris(0, 1.16, 0.8)],
+    [tmLada(1, 1, 1), LADER, tmStang([0.272, 1.25, 0.25], [0.17, 1.16, 0.79], 0.03, 0.06)],
+    [tmLada(1, 1, 1), LADER, tmStang([-0.272, 1.25, 0.25], [-0.17, 1.16, 0.79], 0.03, 0.06)],
+  ]), blandat));
+  // sulkyn svänger kring dragpunkten i selen
+  const tm = new T.Group(); tm.rotation.y = Math.PI / 2; e.g.add(tm);
+  const sulky = new T.Group(); sulky.position.set(0, 0, TM.DRAG); tm.add(sulky);
+  const vagn = new T.Group(); vagn.position.set(0, radie, axelZ - TM.DRAG); sulky.add(vagn);
+  const V = (x, y, z) => [x, y - radie, z - axelZ], fotZ = axelZ + 0.6;
+  const skakel = sida => [V(sida * 0.56, sitsY - 0.1, axelZ + 0.15), V(sida * 0.3, dragY + 0.16, 0.34)];
+  const skakelpunkt = (sida, z) => { const [a, b] = skakel(sida), u = (z - axelZ - a[2]) / (b[2] - a[2]); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]; };
+  const delar = [];
+  for (const sida of [-1, 1]) {
+    const [a, b] = skakel(sida);
+    delar.push([tmRor(), 0x23262b, tmStang(a, b, 0.032)],
+      [tmLada(1, 1, 1), VAGN, tmStang(V(sida * 0.61, radie, axelZ), V(sida * 0.61, sitsY - 0.12, axelZ), 0.04)],
+      [tmLada(1, 1, 1), VAGN, tmStang(V(sida * 0.61, sitsY - 0.12, axelZ), a, 0.04)],
+      [tmLada(0.12, 0.03, 0.14), LADER, tmMatris(...skakelpunkt(sida, fotZ))],
+      [tmLada(1, 1, 1), LADER, tmStang(V(sida * 0.3, dragY - 0.03, 0.4), V(sida * 0.275, 1.28, 0.3), 0.03)]);
+  }
+  delar.push([tmLada(1.26, 0.04, 0.04), VAGN, tmMatris(...V(0, sitsY - 0.12, axelZ))], [tmLada(1.14, 0.04, 0.04), VAGN, tmMatris(...V(0, sitsY - 0.1, axelZ + 0.15))],
+    [tmLada(0.42, 0.06, 0.3), LADER, tmMatris(...V(0, sitsY, axelZ - 0.05))]);
+  for (const sida of [-1, 1]) {                             // kuskens ben och stövlar sitter stilla mot fotstöden
+    const hoft = V(sida * 0.11, sitsY + 0.09, axelZ - 0.02), fot = skakelpunkt(sida, fotZ); fot[1] += 0.07;
+    const kna = [(hoft[0] + fot[0]) / 2 + sida * 0.03, (hoft[1] + fot[1]) / 2 + 0.04 + 0.05 * kt(0), (hoft[2] + fot[2]) / 2], vad = [0, 1, 2].map(i => kna[i] + (fot[i] - kna[i]) * 0.42);
+    delar.push([tmRor(0.7, 10), BYXA, tmStang(hoft, kna, 0.15, 0.16)], [new T.SphereGeometry(0.062, 10, 8), BYXA, tmMatris(...kna)], [new T.SphereGeometry(0.076, 10, 8), BYXA, tmMatris(...hoft)],
+      [tmRor(0.92, 10), BYXA, tmStang(kna, vad, 0.112, 0.122)], [tmRor(0.74, 10), 0x15161a, tmStang(vad, fot, 0.118, 0.124)],
+      [tmLada(0.09, 0.085, 0.25), 0x15161a, tmMatris(fot[0], fot[1] + 0.035, fot[2] + 0.075, -0.5, 0, 0)],
+      [new T.SphereGeometry(0.047, 8, 6), 0x15161a, tmMatris(fot[0], fot[1] + 0.085, fot[2] + 0.165, -0.5, 0, 0, 0.95, 0.8, 1.2)],
+      [tmLada(0.094, 0.018, 0.26), 0x3a3c40, tmMatris(fot[0], fot[1] - 0.004, fot[2] + 0.052, -0.5, 0, 0)]);
+  }
+  vagn.add(new T.Mesh(tmHop(delar), blandat));
+  const dack = mat(0x14110f), skiva = mat(0xffffff, { map: D.hjulTex });
+  const hjul = [-1, 1].map(sida => { const w = new T.Mesh(D.hjul, [dack, skiva, skiva]); w.scale.set(1, radie, radie); w.position.set(sida * 0.66, 0, 0); vagn.add(w); return w; });
+  // kusken: bål svarvad ur en profil, huvud med hjälm och glasögon, armar som läggs från axel till hand
+  const HUD = [0xd8a886, 0xe2b594, 0xc9946f, 0xdcae8c, 0xb98360, 0xe6bda0][Math.floor(kt(1) * 6) % 6], LAPP = new T.Color(HUD).multiplyScalar(0.72).getHex();
+  const K = { lutning: 0.56 + 0.14 * kt(2), handY: sitsY + 0.16 + 0.07 * kt(3) - radie, handZ: 0.34 + 0.06 * kt(4), handX: 0.12 + 0.05 * kt(5), maning: kt(6), storlek: 0.95 + 0.1 * kt(7) }, S = K.storlek;
+  const bal = new T.Group(); bal.position.set(0, sitsY + 0.08 - radie, -0.04); vagn.add(bal);
+  const profil = [[0.001, -0.03], [0.13, -0.02], [0.158, 0.03], [0.156, 0.12], [0.15, 0.2], [0.168, 0.3], [0.192, 0.38], [0.2, 0.44], [0.186, 0.49], [0.13, 0.525], [0.07, 0.548], [0.058, 0.575]].map(q => new T.Vector2(q[0], q[1]));
+  bal.add(new T.Mesh(tmHop([
+    [new T.LatheGeometry(profil, 16), fc, tmMatris(0, 0, 0, 0, 0, 0, 1, S, 0.64)],
+    [new T.SphereGeometry(0.2, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), VIT, tmMatris(0, 0.4 * S, 0, 0, 0, 0, 1.03, 0.62 * S, 0.68)],
+    [new T.CylinderGeometry(0.176, 0.166, 0.07, 16), VIT, tmMatris(0, 0.3 * S, 0, 0, 0, 0, 1, 1, 0.65)],
+    [new T.SphereGeometry(0.078, 10, 8), fc, tmMatris(0.2, 0.47 * S, 0, 0, 0, 0, 1, 0.95, 0.95)], [new T.SphereGeometry(0.078, 10, 8), fc, tmMatris(-0.2, 0.47 * S, 0, 0, 0, 0, 1, 0.95, 0.95)],
+    [new T.SphereGeometry(0.165, 12, 8), BYXA, tmMatris(0, 0, 0, 0, 0, 0, 1.02, 0.62, 0.74)],
+    [new T.CylinderGeometry(0.066, 0.07, 0.035, 12), VIT, tmMatris(0, 0.565 * S, 0.004)], [new T.CylinderGeometry(0.047, 0.052, 0.09, 10), HUD, tmMatris(0, 0.6 * S, 0.008)],
+  ]), blandat));
+  const nacke = new T.Group(); nacke.position.set(0, 0.6 * S, 0); bal.add(nacke);
+  const skal = () => new T.SphereGeometry(0.122, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.6);
+  nacke.add(new T.Mesh(tmHop([
+    [new T.SphereGeometry(0.094, 14, 10), HUD, tmMatris(0, 0.092, 0.022, 0, 0, 0, 0.88, 1.06, 0.98)], [new T.SphereGeometry(0.058, 10, 8), HUD, tmMatris(0, 0.03, 0.05, 0.25, 0, 0, 0.98, 0.74, 0.92)],
+    [new T.SphereGeometry(0.02, 8, 6), HUD, tmMatris(0, 0.066, 0.112, 0.3, 0, 0, 0.8, 1.25, 1)], [tmLada(0.036, 0.006, 0.01), LAPP, tmMatris(0, 0.03, 0.098, 0.2, 0, 0)],
+    [skal(), fc, tmMatris(0, 0.112, 0.004, -0.3, 0, 0, 0.94, 1, 1.1)], [skal(), VIT, tmMatris(0, 0.114, 0.004, -0.3, 0, 0, 0.2, 1.02, 1.115)],
+    [new T.CylinderGeometry(0.117, 0.119, 0.014, 16, 1, true), 0x1c1e22, tmMatris(0, 0.1, 0.004, -0.3, 0, 0, 0.95, 1, 1.105)],
+    [new T.CylinderGeometry(0.098, 0.098, 0.012, 14, 1, false, -Math.PI / 2, Math.PI), fc, tmMatris(0, 0.156, 0.1, 0.2, 0, 0, 0.92, 1, 0.62)],
+    [new T.CylinderGeometry(0.118, 0.118, 0.026, 16, 1, true), 0x15181d, tmMatris(0, 0.108, 0.008, 0.12, 0, 0, 0.96, 1, 1.1)],
+    [new T.SphereGeometry(0.03, 8, 6), 0x23303c, tmMatris(0.036, 0.094, 0.1, 0, 0.25, 0, 1.1, 0.8, 0.5)], [new T.SphereGeometry(0.03, 8, 6), 0x23303c, tmMatris(-0.036, 0.094, 0.1, 0, -0.25, 0, 1.1, 0.8, 0.5)],
+  ]), blandat));
+  const armmat = mat(fc), handmat = mat(0x23262b);
+  const armar = [1, -1].map(sida => {
+    const over = new T.Mesh(D.arm, armmat), under = new T.Mesh(D.arm, armmat), handske = new T.Mesh(D.hand, handmat), led = new T.Mesh(D.hand, armmat);
+    over.scale.set(0.118, TM.ARM_O, 0.118); under.scale.set(0.1, TM.ARM_U + 0.02, 0.1); handske.scale.set(1.05, 0.92, 1.4); led.scale.setScalar(1.08);
+    vagn.add(over, under, handske, led); return { over, under, handske, led, sida, hand: new T.Vector3() };
+  });
+  const spo = new T.Mesh(D.spo, mat(0x1b1b1b)); spo.rotation.order = 'YXZ'; vagn.add(spo);
+  // tömmar och uppcheck: åtta streck mellan huvudet, selen och kuskens händer
+  const P = new Float32Array(16 * 3), tomgeo = new T.BufferGeometry(); tomgeo.setAttribute('position', new T.BufferAttribute(P, 3).setUsage(T.DynamicDrawUsage));
+  const tommar = new T.LineSegments(tomgeo, D.linje); tommar.frustumCulled = false; tm.add(tommar);
+  e.vagn.visible = false;                                    // klossvagnen och klosskusken står kvar i minnet men ritas inte
+  e.tm = { tm, sulky, vagn, hjul, bal, nacke, armar, spo, tommar, P, K, huvud: e.modell.getObjectByName('huvud') };
+}
+const tmV1 = new T.Vector3(), tmV2 = new T.Vector3(), tmV3 = new T.Vector3(), tmNed = new T.Vector3(0, -1, 0);
+function tmArm(arm, ax, ay, az, hx, hy, hz) {              // axel till hand, armbågen nedåt och utåt
+  const rikt = tmV1.set(hx - ax, hy - ay, hz - az), langd = Math.min(rikt.length(), TM.ARM_O + TM.ARM_U - 0.004); rikt.normalize();
+  const a = (TM.ARM_O * TM.ARM_O - TM.ARM_U * TM.ARM_U + langd * langd) / (2 * langd), h = Math.sqrt(Math.max(0, TM.ARM_O * TM.ARM_O - a * a));
+  const pol = tmV2.set(arm.sida * 0.6, -1, -0.2); pol.addScaledVector(rikt, -pol.dot(rikt)).normalize();
+  const armbage = tmV3.set(ax, ay, az).addScaledVector(rikt, a).addScaledVector(pol, h);
+  arm.hand.set(ax, ay, az).addScaledVector(rikt, langd);
+  arm.over.position.set(ax, ay, az); arm.over.quaternion.setFromUnitVectors(tmNed, tmV2.copy(armbage).sub(arm.over.position).normalize());
+  arm.under.position.copy(armbage); arm.led.position.copy(armbage);
+  arm.under.quaternion.setFromUnitVectors(tmNed, tmV2.copy(arm.hand).sub(armbage).normalize());
+  arm.handske.position.copy(arm.hand);
+}
+function rorSulky(e, fi, gal, driv, s, time, nara, liv) {
+  const q = e.tm, K = q.K, g = gal ? 1 : 0, pump = Math.sin(fi + 0.4) * liv, slap = e.vagn.rotation.y;
+  q.sulky.rotation.y = slap;
+  for (const w of q.hjul) w.rotation.x = s / TM.RADIE;
+  // under loppet bakåtlutad med sträckta armar; i slutstriden kör kusken med händerna i takt med steget; i galopp tar han upp hästen
+  const L = K.lutning - 0.24 * driv + 0.3 * g + 0.03 * driv * pump, cL = Math.cos(L), sL = Math.sin(L), S = K.storlek;
+  q.bal.rotation.x = -L; q.nacke.rotation.x = L * 0.85;
+  const mf = (((time * 0.42 + K.maning) % 1) + 1) % 1, maning = driv > 0.5 && mf < 0.2 ? Math.sin(Math.PI * mf / 0.2) ** 2 * Math.abs(Math.sin(fi)) * liv : 0;
+  for (const arm of q.armar) {
+    const ay = q.bal.position.y + 0.5 * S * cL + 0.02 * sL, az = q.bal.position.z - 0.5 * S * sL + 0.02 * cL;
+    tmArm(arm, arm.sida * 0.23, ay, az, arm.sida * K.handX, K.handY + 0.1 * g - 0.03 * driv, K.handZ - 0.24 * g + driv * (0.07 + 0.085 * pump) + (arm.sida < 0 ? 0.09 * maning : 0));
+  }
+  q.spo.position.copy(q.armar[1].hand); q.spo.rotation.set(-(0.24 - 0.14 * driv - 0.2 * maning), 0.07, 0);
+  q.tommar.visible = nara > 0.3;
+  if (!q.tommar.visible) return;
+  const P = q.P, hb = q.huvud; let n = 0;
+  hb.updateWorldMatrix(true, false); q.tm.updateWorldMatrix(false, false);
+  const huvud = (x, y, z) => { tmV1.set(x, y, z).applyMatrix4(hb.matrixWorld); q.tm.worldToLocal(tmV1); P[n] = tmV1.x; P[n + 1] = tmV1.y; P[n + 2] = tmV1.z; n += 3; };
+  const punkt = (x, y, z) => { P[n] = x; P[n + 1] = y; P[n + 2] = z; n += 3; };
+  punkt(0, 1.6, 0.3); huvud(0, 0, -0.06); huvud(0, 0, -0.06); huvud(0, 0.26, -0.07);          // uppcheck: selbryggan, nacken, nosryggen
+  const cs = Math.cos(slap), ss = Math.sin(slap);
+  for (const arm of q.armar) {                              // tömmar: bett, tömring på selen, över korset, kuskens hand
+    const sida = arm.sida, vz = arm.hand.z + q.vagn.position.z;
+    huvud(sida * 0.07, 0.4, 0.03); punkt(sida * 0.175, 1.55, 0.3); punkt(sida * 0.175, 1.55, 0.3); punkt(sida * 0.215, 1.55, -0.45); punkt(sida * 0.215, 1.55, -0.45);
+    punkt(arm.hand.x * cs + vz * ss, arm.hand.y + TM.RADIE, -arm.hand.x * ss + vz * cs + TM.DRAG);
+  }
+  q.tommar.geometry.attributes.position.needsUpdate = true;
 }
 const STEG = 5.7;            // meter per helt travsteg i loppfart (eget antagande: cirka 2,4 steg i sekunden i 49 km/h)
 function ekipage(h, i, skuggTex, skLangd, skVinkel) {
@@ -7017,12 +7179,13 @@ function stall(time) {
     e.kusk.rotation.z = gal ? 0.38 : lerp(0.12, -0.25 + 0.08 * Math.sin(2 * fi) * liv, driv);
     e.armar.rotation.z = lerp(0.1, 0.5 + 0.25 * Math.sin(2 * fi) * liv, driv);
     e.tommar.visible = nara > 0.3;
+    if (e.tm) rorSulky(e, fi, gal, driv, s, time, nara, liv);
     if (morkt > 0.2) { let m2 = 1e9; for (const q of master) m2 = Math.min(m2, (p.x - q[0]) ** 2 + (p.z - q[1]) ** 2); const lj = lerp(1, lerp(0.55, 1.2, Math.exp(-m2 / 1500)), clamp(morkt * 1.3, 0, 1));
       if (Math.abs(lj - (e.lj || 1)) > 0.01) { e.lj = lj; for (const q of e.ljus) q.m.color.copy(q.bas).multiplyScalar(lj); } }
     const avst = camera.position.distanceTo(e.g.position), sk = clamp(avst / 42, 0.45, 1); e.sp.scale.setScalar(1.5 * sk); e.sp.position.y = 2.7 + 0.8 * sk; e.avst = avst;
     e.ring.material.opacity = vidPunkt ? 0.9 : 0.3;                       // stark ring där programmet vet läget, tunn där vägen är ritad
     const slag = Math.floor(fi / Math.PI); if (e.slag !== undefined && slag !== e.slag && fart > 5) { e.steg = slag; nedslag.push(e); } e.slag = slag;
-    if (e.skVinkel === null) { e.skugga.scale.set(4.8, 2.3, 1); e.skugga.position.set(p.x - Math.cos(p.h) * 0.9, 0.03, p.z + Math.sin(p.h) * 0.9); e.skugga.rotation.z = p.h; }
+    if (e.skVinkel === null) { const kort = e.tm ? 0.45 : 0.9; e.skugga.scale.set(e.tm ? 4.2 : 4.8, e.tm ? 2.0 : 2.3, 1); e.skugga.position.set(p.x - Math.cos(p.h) * kort, 0.03, p.z + Math.sin(p.h) * kort); e.skugga.rotation.z = p.h; }
     else { e.skugga.scale.set(e.skLangd + 3, 2.4, 1); e.skugga.rotation.z = e.skVinkel; e.skugga.position.set(p.x + Math.cos(e.skVinkel) * e.skLangd * 0.45, 0.03, p.z - Math.sin(e.skVinkel) * e.skLangd * 0.45); }
     e.s = s; e.d = k[2]; e.gal = gal; e.p = p; e.fi = fi; e.fart = fart; list.push(e);
   }
